@@ -36,17 +36,13 @@ class HomeMetrics {
       !kIsWeb && (Platform.isWindows || Platform.isLinux);
 }
 
-/// Section title in the original style: pink, bold, left aligned.
+/// Section title, Spotify style: white, extra bold, left aligned.
 class HomeSectionTitle extends StatelessWidget {
   final String title;
   const HomeSectionTitle(this.title, {super.key});
 
-  static const style = TextStyle(
-    fontFamily: 'Gilroy',
-    fontSize: 20,
-    fontWeight: FontWeight.bold,
-    color: Default_Theme.accentColor2,
-  );
+  /// Stile definito in app_theme.dart (AppTheme.sectionTitleStyle).
+  static const style = AppTheme.sectionTitleStyle;
 
   @override
   Widget build(BuildContext context) => Padding(

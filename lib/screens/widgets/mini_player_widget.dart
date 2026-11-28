@@ -68,8 +68,8 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
   late final AnimationController _snapController;
   late final AnimationController _waveController;
 
-  static const double _cardHeight = 72;
-  static const double _artworkSize = 52;
+  static const double _cardHeight = AppTheme.miniPlayerHeight;
+  static const double _artworkSize = AppTheme.miniPlayerArtworkSize;
   static const double _swipeThreshold = 80;
 
   @override
@@ -172,7 +172,7 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
             child: SizedBox(
               height: _cardHeight,
               child: Stack(
@@ -234,21 +234,6 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
                     ),
                   ),
                   if (!widget.state.isCompleted) const _GlowingProgressBar(),
-                  Positioned(
-                    top: 0,
-                    left: 24,
-                    right: 24,
-                    child: Container(
-                      height: 0.5,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [
-                          Colors.white.withValues(alpha: 0),
-                          Colors.white.withValues(alpha: 0.15),
-                          Colors.white.withValues(alpha: 0),
-                        ]),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -283,15 +268,11 @@ class _GlassOverlay extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Colors.black.withValues(alpha: 0.45),
-              Colors.black.withValues(alpha: 0.60),
+              Colors.black.withValues(alpha: 0.55),
+              Colors.black.withValues(alpha: 0.75),
             ],
           ),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.06),
-            width: 0.5,
-          ),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
         ),
       ),
     );
@@ -315,17 +296,10 @@ class _Artwork extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
         child: LoadImageCached(
           imageUrl: imageUrl,
           fallbackUrl: fallbackUrl,
@@ -480,14 +454,12 @@ class _PlayPauseButton extends StatelessWidget {
             : context.read<BloomeePlayerCubit>().bloomeePlayer.play();
       },
       child: Container(
-        width: 42,
-        height: 42,
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        decoration: BoxDecoration(
+        width: 40,
+        height: 40,
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: const BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.12),
-          border: Border.all(
-              color: Colors.white.withValues(alpha: 0.15), width: 0.5),
+          color: AppTheme.textPrimary,
         ),
         child: Center(
           child: AnimatedSwitcher(
@@ -499,8 +471,8 @@ class _PlayPauseButton extends StatelessWidget {
                   ? FontAwesome.pause_solid
                   : FontAwesome.play_solid,
               key: ValueKey(state.isPlaying),
-              size: 18,
-              color: Colors.white,
+              size: 16,
+              color: AppTheme.onAccent,
             ),
           ),
         ),
@@ -546,7 +518,7 @@ class _GlowingProgressBar extends StatelessWidget {
       bottom: 0,
       left: 0,
       right: 0,
-      height: 3,
+      height: 2,
       child: StreamBuilder<ProgressBarStreams>(
         stream: PlayerViewActivity.isActive(context)
             ? context.read<BloomeePlayerCubit>().progressStreams
@@ -558,50 +530,18 @@ class _GlowingProgressBar extends StatelessWidget {
                     snapshot.data!.duration.inMilliseconds)
                 .clamp(0.0, 1.0);
           }
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth * fraction;
-              return Stack(
-                children: [
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    width: width,
-                    height: 6,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        boxShadow: [
-                          BoxShadow(
-                            color: Default_Theme.accentColor2
-                                .withValues(alpha: 0.6),
-                            blurRadius: 8,
-                            spreadRadius: 1,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    height: 3,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: width,
-                      decoration: BoxDecoration(
-                        borderRadius: const BorderRadius.horizontal(
-                          right: Radius.circular(2),
-                        ),
-                        gradient: LinearGradient(colors: [
-                          Colors.white.withValues(alpha: 0.8),
-                          Colors.white.withValues(alpha: 0.6),
-                        ]),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
+          return Align(
+            alignment: Alignment.bottomLeft,
+            child: Container(
+              height: 2,
+              width: double.infinity,
+              color: Colors.white.withValues(alpha: 0.2),
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: fraction,
+                child: Container(color: AppTheme.textPrimary),
+              ),
+            ),
           );
         },
       ),

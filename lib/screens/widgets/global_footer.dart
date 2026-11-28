@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_nav_bar/google_nav_bar.dart';
 import 'package:icons_plus/icons_plus.dart';
 
 /// Whether to show the bottom navigation bar (true) or the side rail (false).
@@ -114,12 +113,7 @@ class GlobalFooter extends StatelessWidget {
                 children: [
                   const MiniPlayerWidget(),
                   if (isMobile)
-                    Container(
-                      color: Colors.transparent,
-                      margin: const EdgeInsets.symmetric(
-                          vertical: 5, horizontal: 10),
-                      child: HorizontalNavBar(navigationShell: navigationShell),
-                    ),
+                    HorizontalNavBar(navigationShell: navigationShell),
                 ],
               ),
             ),
@@ -163,136 +157,82 @@ class GlobalFooter extends StatelessWidget {
   }
 }
 
+/// Le 5 sezioni principali: (icona vuota, icona piena).
+/// Per cambiare icone o ordine modifica solo questa lista
+/// (l'ordine deve restare uguale a quello dei rami in app_router.dart).
+const List<(IconData, IconData)> _navIcons = [
+  (MingCute.home_4_line, MingCute.home_4_fill),
+  (MingCute.search_2_line, MingCute.search_2_fill),
+  (MingCute.book_5_line, MingCute.book_5_fill),
+  (MingCute.music_2_line, MingCute.music_2_fill),
+  (MingCute.folder_download_line, MingCute.folder_download_fill),
+];
+
+List<String> _navLabels(AppLocalizations l10n) => [
+      l10n.navHome,
+      l10n.navSearch,
+      l10n.navLibrary,
+      l10n.navLocal,
+      l10n.navOffline,
+    ];
+
+/// Indice del ramo del router per ciascuna voce di [_navIcons].
+/// Nel router l'ordine dei rami è: Home, Library, Search, Local, Offline.
+const List<int> _branchForTab = [0, 2, 1, 3, 4];
+int _tabForBranch(int branch) => _branchForTab.indexOf(branch);
+
+/// Barra laterale (tablet / desktop largo).
 class VerticalNavBar extends StatelessWidget {
   const VerticalNavBar({super.key, required this.navigationShell});
   final StatefulNavigationShell navigationShell;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final labels = _navLabels(AppLocalizations.of(context)!);
+    final selected = _tabForBranch(navigationShell.currentIndex);
 
     return NavigationRail(
-      backgroundColor: Default_Theme.themeColor.withValues(alpha: 0.3),
+      backgroundColor: AppTheme.background,
+      labelType: NavigationRailLabelType.all,
       destinations: [
-        NavigationRailDestination(
-            icon: const Icon(MingCute.home_4_fill), label: Text(l10n.navHome)),
-        NavigationRailDestination(
-            icon: const Icon(MingCute.book_5_fill),
-            label: Text(l10n.navLibrary)),
-        NavigationRailDestination(
-            icon: const Icon(MingCute.search_2_fill),
-            label: Text(l10n.navSearch)),
-        NavigationRailDestination(
-            icon: const Icon(MingCute.music_2_fill),
-            label: Text(l10n.navLocal)),
-        NavigationRailDestination(
-            icon: const Icon(MingCute.folder_download_fill),
-            label: Text(l10n.navOffline)),
+        for (var i = 0; i < labels.length; i++)
+          NavigationRailDestination(
+            icon: Icon(_navIcons[i].$1),
+            selectedIcon: Icon(_navIcons[i].$2),
+            label: Text(labels[i]),
+          ),
       ],
-      selectedIndex: navigationShell.currentIndex,
-      minWidth: 70,
-      onDestinationSelected: navigationShell.goBranch,
+      selectedIndex: selected < 0 ? 0 : selected,
+      minWidth: 76,
+      onDestinationSelected: (i) => navigationShell.goBranch(_branchForTab[i]),
       groupAlignment: 0.0,
-      unselectedIconTheme:
-          const IconThemeData(color: Default_Theme.primaryColor2),
-      indicatorColor: Default_Theme.accentColor2,
-      indicatorShape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(15)),
-      ),
     );
   }
 }
 
+/// Barra in basso (telefono). L'aspetto è definito da `navigationBarTheme`
+/// in app_theme.dart.
 class HorizontalNavBar extends StatelessWidget {
   const HorizontalNavBar({super.key, required this.navigationShell});
   final StatefulNavigationShell navigationShell;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final labels = _navLabels(AppLocalizations.of(context)!);
+    final selected = _tabForBranch(navigationShell.currentIndex);
 
-    return LayoutBuilder(builder: (context, constraints) {
-      final labels = [
-        l10n.navHome,
-        l10n.navLibrary,
-        l10n.navSearch,
-        l10n.navLocal,
-        l10n.navOffline,
-      ];
-      final textStyle = Default_Theme.secondoryTextStyleMedium.merge(
-          const TextStyle(color: Default_Theme.accentColor2, fontSize: 18));
-      final compact = constraints.maxWidth < 420 ||
-          labels.any((label) {
-            final painter = TextPainter(
-              text: TextSpan(text: label, style: textStyle),
-              textDirection: Directionality.of(context),
-              textScaler: MediaQuery.textScalerOf(context),
-            )..layout();
-            final fits =
-                painter.width + labels.length * 56 + 16 <= constraints.maxWidth;
-            painter.dispose();
-            return !fits;
-          });
-      const icons = [
-        MingCute.home_4_fill,
-        MingCute.book_5_fill,
-        MingCute.search_2_fill,
-        MingCute.music_2_fill,
-        MingCute.folder_download_fill,
-      ];
-      // Each icon keeps a 48px target. Cap the selected label at the
-      // remaining space, while letting short labels keep their natural width.
-      const selectedLabelEndPadding = 8.0;
-      final labelWidth = (constraints.maxWidth -
-              labels.length * 48 -
-              7 -
-              selectedLabelEndPadding)
-          .clamp(1.0, double.infinity);
-      return GNav(
-        gap: 7,
-        tabBackgroundColor: Default_Theme.accentColor2.withValues(alpha: 0.22),
-        color: Default_Theme.primaryColor2,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        activeColor: Default_Theme.accentColor2,
-        textStyle: textStyle,
-        padding:
-            EdgeInsets.symmetric(horizontal: compact ? 12 : 16, vertical: 12),
-        backgroundColor: Default_Theme.themeColor.withValues(alpha: 0.3),
-        tabs: List.generate(labels.length, (index) {
-          final selected = index == navigationShell.currentIndex;
-          return GButton(
-            icon: icons[index],
-            text: compact ? '' : labels[index],
-            semanticLabel: labels[index],
-            leading: compact
-                ? Tooltip(
-                    message: labels[index],
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(icons[index],
-                          size: 24,
-                          color: selected
-                              ? Default_Theme.accentColor2
-                              : Default_Theme.primaryColor2),
-                      if (selected) ...[
-                        const SizedBox(width: 7),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: labelWidth),
-                          child: Text(labels[index],
-                              style: Default_Theme.secondoryTextStyleMedium
-                                  .copyWith(
-                                      fontSize: 16,
-                                      color: Default_Theme.accentColor2)),
-                        ),
-                        const SizedBox(width: selectedLabelEndPadding),
-                      ],
-                    ]),
-                  )
-                : null,
-          );
-        }),
-        selectedIndex: navigationShell.currentIndex,
-        onTabChange: navigationShell.goBranch,
-      );
-    });
+    return NavigationBar(
+      selectedIndex: selected < 0 ? 0 : selected,
+      onDestinationSelected: (i) => navigationShell.goBranch(_branchForTab[i]),
+      destinations: [
+        for (var i = 0; i < labels.length; i++)
+          NavigationDestination(
+            icon: Icon(_navIcons[i].$1),
+            selectedIcon: Icon(_navIcons[i].$2),
+            label: labels[i],
+            tooltip: labels[i],
+          ),
+      ],
+    );
   }
 }
