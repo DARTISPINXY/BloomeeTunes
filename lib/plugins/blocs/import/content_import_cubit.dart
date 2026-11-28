@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer';
 
+import 'package:Bloomee/services/import/spotify_playlist_fetcher.dart';
 import 'package:Bloomee/services/meta_resolver/cross_plugin_resolver.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -17,6 +18,10 @@ import 'package:Bloomee/src/rust/api/plugin/models.dart';
 const int _kResolutionConcurrency = 5;
 const double _kMinConfidence = 0.45;
 const int _kMaxCandidatesPerTrack = 5;
+
+/// Pseudo plugin id of the importer built into the app. It reads the whole
+/// Spotify playlist (the plugin importers stop at 100 tracks).
+const String kBuiltinSpotifyImporterId = 'builtin.spotify';
 
 class ContentImportCubit extends Cubit<ContentImportState> {
   final PluginService _pluginService;
@@ -53,6 +58,10 @@ class ContentImportCubit extends Cubit<ContentImportState> {
     final operationId = ++_operationId;
     _cancelRequested = false;
     emit(ContentImportState(pluginId: pluginId, url: url));
+    if (pluginId == kBuiltinSpotifyImporterId) {
+      await _runBuiltinSpotify(url, operationId);
+      return;
+    }
     await _runImportStep(
       pluginId,
       ContentImporterCommand.canHandleUrl(url: url),
@@ -65,6 +74,11 @@ class ContentImportCubit extends Cubit<ContentImportState> {
     if (isClosed || state.phase != ImportPhase.error) return;
     final command = _retryCommand;
     final pluginId = state.pluginId;
+    final url = state.url;
+    if (pluginId != null && pluginId == kBuiltinSpotifyImporterId && url != null) {
+      await checkUrl(pluginId, url);
+      return;
+    }
     if (command == null || pluginId == null) {
       reset();
       return;
@@ -158,6 +172,60 @@ class ContentImportCubit extends Cubit<ContentImportState> {
           error: 'Unexpected response when fetching tracks.',
         ));
     }
+  }
+
+  // ── Built-in Spotify importer ────────────────────────────────────────────
+
+  Future<void> _runBuiltinSpotify(String url, int operationId) async {
+    if (!_isCurrent(operationId)) return;
+    _retryCommand = null;
+    emit(state.copyWith(
+      phase: ImportPhase.fetchingTracks,
+      clearError: true,
+    ));
+
+    final fetcher = SpotifyPlaylistFetcher();
+    final SpotifyPlaylistData data;
+    try {
+      data = await fetcher.fetch(url);
+    } on SpotifyImportException catch (e) {
+      if (!_isCurrent(operationId)) return;
+      emit(state.copyWith(phase: ImportPhase.error, error: e.message));
+      return;
+    } catch (e, stackTrace) {
+      if (!_isCurrent(operationId)) return;
+      log('Spotify import failed: $e',
+          name: 'ContentImportCubit', error: e, stackTrace: stackTrace);
+      emit(state.copyWith(
+        phase: ImportPhase.error,
+        error: 'Failed to fetch tracks: $e',
+      ));
+      return;
+    } finally {
+      fetcher.close();
+    }
+    if (!_isCurrent(operationId)) return;
+
+    final info = ImportCollectionSummary(
+      title: data.title,
+      kind: ImportCollectionType.playlist,
+      owner: data.owner,
+      thumbnailUrl: data.thumbnailUrl,
+      trackCount: data.tracks.length,
+      description: data.truncated
+          ? '⚠ Spotify ha restituito solo i primi ${data.tracks.length} brani: '
+              'la playlist potrebbe essere più lunga. Per averla completa '
+              'usa l\'import da CSV.'
+          : null,
+    );
+    emit(state.copyWith(
+      collectionInfo: info,
+      tracks: List.unmodifiable(
+        data.tracks.map((t) => ImportTrackEntry(sourceTrack: t)),
+      ),
+      phase: ImportPhase.resolving,
+    ));
+    await _resolveTracks(operationId);
   }
 
   // ── Resolve imported tracks ──────────────────────────────────────────────

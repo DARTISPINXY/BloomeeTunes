@@ -450,6 +450,21 @@ class _CollectionHeader extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                if (info.description != null &&
+                    info.description!.startsWith('⚠'))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      info.description!,
+                      style: const TextStyle(
+                        color: Colors.orangeAccent,
+                        fontSize: 11,
+                        height: 1.3,
+                      ),
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
               ],
             ),
           ),

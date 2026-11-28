@@ -7,6 +7,7 @@ import 'package:Bloomee/plugins/blocs/plugin/plugin_bloc.dart';
 import 'package:Bloomee/plugins/blocs/plugin/plugin_state.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/backup_import_flow.dart';
+import 'package:Bloomee/services/import/csv_playlist_parser.dart';
 import 'package:Bloomee/services/m3u_processor.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
 import 'package:file_picker/file_picker.dart';
@@ -59,6 +60,12 @@ class _ImportMediaFromPlatformsViewState
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
                 children: [
+                  const _ImporterPluginTile(
+                    pluginName: 'Spotify (playlist completa)',
+                    pluginId: kBuiltinSpotifyImporterId,
+                    description:
+                        'Importa tutti i brani da un link, anche oltre i 100',
+                  ),
                   if (importerPlugins.isEmpty)
                     _buildEmptyState(context)
                   else
@@ -85,6 +92,12 @@ class _ImportMediaFromPlatformsViewState
                     btnName: AppLocalizations.of(context)!.importM3UFiles,
                     btnIcon: MingCute.playlist_2_line,
                     onClickFunc: () => _importM3UFile(context),
+                  ),
+                  const SizedBox(height: 10),
+                  _ImportFromBtn(
+                    btnName: 'Importa da CSV (Exportify, ecc.)',
+                    btnIcon: MingCute.file_import_fill,
+                    onClickFunc: () => _importCsvFile(context),
                   ),
                 ],
               );
@@ -280,9 +293,64 @@ class _ImportMediaFromPlatformsViewState
     );
   }
 
+  // ─── Import CSV playlist ──────────────────────────────────────────────────
+
+  Future<void> _importCsvFile(BuildContext context) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['csv', 'txt'],
+    );
+    if (result == null || result.files.isEmpty) return;
+    final path = result.files.first.path;
+    if (path == null) return;
+    final fileName = result.files.first.name;
+
+    if (!context.mounted) return;
+    SnackbarService.showMessage(
+        AppLocalizations.of(context)!.snackbarProcessingFile);
+
+    final List<ImportTrackItem> tracks;
+    try {
+      tracks = CsvPlaylistParser.parseTracks(await File(path).readAsString());
+    } catch (e) {
+      log('Failed to parse CSV: $e', name: 'ImportCSV');
+      if (context.mounted) {
+        SnackbarService.showMessage(
+            AppLocalizations.of(context)!.snackbarInvalidFileFormat);
+      }
+      return;
+    }
+    if (tracks.isEmpty) {
+      if (context.mounted) {
+        SnackbarService.showMessage(
+            AppLocalizations.of(context)!.snackbarInvalidFileFormat);
+      }
+      return;
+    }
+
+    if (!context.mounted) return;
+    // The file name (without extension) is the natural playlist name for
+    // exports such as Exportify; let the user adjust it.
+    final defaultName = fileName.replaceFirst(RegExp(r'\.[^.]+$'), '');
+    final asked = await _askPlaylistName(context, initial: defaultName);
+    if (asked == null) return;
+
+    final summary = ImportCollectionSummary(
+      title: asked,
+      kind: ImportCollectionType.playlist,
+      trackCount: tracks.length,
+    );
+    if (!context.mounted) return;
+    context.read<ContentImportCubit>().loadFromM3U(tracks, summary);
+    context.goNamed(
+      RoutePaths.importProcess,
+      queryParameters: {'pluginId': ''},
+    );
+  }
+
   /// Prompts the user to enter a playlist name. Returns null if cancelled.
-  Future<String?> _askPlaylistName(BuildContext context) {
-    final controller = TextEditingController();
+  Future<String?> _askPlaylistName(BuildContext context, {String? initial}) {
+    final controller = TextEditingController(text: initial);
     return showDialog<String>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
