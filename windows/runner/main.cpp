@@ -7,7 +7,7 @@
 
 namespace {
 
-constexpr wchar_t kWindowTitle[] = L"Bloomee";
+constexpr wchar_t kWindowTitle[] = L"JUMUSICFY";
 constexpr wchar_t kWindowClass[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 constexpr wchar_t kInstanceMutex[] = L"Local\\BloomeeX.BloomeeTunes";
 

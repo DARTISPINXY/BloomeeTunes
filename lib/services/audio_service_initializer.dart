@@ -80,7 +80,7 @@ class PlayerInitializer {
       builder: () => BloomeeMusicPlayer(),
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'com.BloomeePlayer.notification.status',
-        androidNotificationChannelName: 'BloomeTunes',
+        androidNotificationChannelName: 'JUMUSICFY',
         androidNotificationIcon: 'mipmap/ic_launcher',
         androidResumeOnClick: true,
         androidShowNotificationBadge: true,

@@ -129,7 +129,7 @@ void main() {
     await tester.pumpWidget(app(c, const NotificationView()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bloomee 3.2.0+90 is available'), findsOneWidget);
+    expect(find.text('JUMUSICFY 3.2.0+90 is available'), findsOneWidget);
     expect(find.text('Bloomee is on the Store'), findsOneWidget);
     expect(find.text('Join the beta'), findsOneWidget);
     expect(find.text('Not live yet'), findsNothing, reason: 'draft');

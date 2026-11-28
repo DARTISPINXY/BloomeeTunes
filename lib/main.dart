@@ -460,6 +460,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
                 return KeyboardShortcutsHandler(
                   child: MaterialApp.router(
+                    title: 'JUMUSICFY',
                     localizationsDelegates:
                         AppLocalizations.localizationsDelegates,
                     supportedLocales: AppLocalizations.supportedLocales,
